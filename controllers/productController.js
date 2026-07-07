@@ -1,7 +1,10 @@
 import Product from "../models/productModel.js";
+import cloudinary from "../config/claudinary.js";
 import fs from "fs";
 
+// ========================
 // Add Product
+// ========================
 export const addProduct = async (req, res) => {
   try {
     const {
@@ -15,9 +18,21 @@ export const addProduct = async (req, res) => {
       featured,
     } = req.body;
 
-    const image = req.file
-      ? `/uploads/${req.file.filename}`
-      : "";
+    let image = "";
+
+    if (req.file) {
+      const result = await cloudinary.uploader.upload(req.file.path, {
+        folder: "affiliate-products",
+      });
+      console.log("UPLOAD RESULT =", result);
+
+      image = result.secure_url;
+
+      // Delete temporary file
+      fs.unlinkSync(req.file.path);
+    }else{
+      console.log("No file received");
+    }
 
     const discount = Math.round(
       ((originalPrice - price) / originalPrice) * 100
@@ -29,6 +44,7 @@ export const addProduct = async (req, res) => {
       image,
       price,
       originalPrice,
+      discount,
       category,
       brand,
       affiliateLink,
@@ -48,7 +64,9 @@ export const addProduct = async (req, res) => {
   }
 };
 
+// ========================
 // Get All Products
+// ========================
 export const getAllProducts = async (req, res) => {
   try {
     const products = await Product.find();
@@ -66,7 +84,9 @@ export const getAllProducts = async (req, res) => {
   }
 };
 
+// ========================
 // Get Single Product
+// ========================
 export const getSingleProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
@@ -90,7 +110,9 @@ export const getSingleProduct = async (req, res) => {
   }
 };
 
+// ========================
 // Update Product
+// ========================
 export const updateProduct = async (req, res) => {
   try {
     let product = await Product.findById(req.params.id);
@@ -102,23 +124,20 @@ export const updateProduct = async (req, res) => {
       });
     }
 
-    // New Image Upload
+    // Upload New Image
     if (req.file) {
+      const result = await cloudinary.uploader.upload(req.file.path, {
+        folder: "affiliate-products",
+      });
 
-      if (product.image) {
-        const oldImagePath = `.${product.image}`;
+      req.body.image = result.secure_url;
 
-        if (fs.existsSync(oldImagePath)) {
-          fs.unlinkSync(oldImagePath);
-        }
-      }
-
-      req.body.image = `/uploads/${req.file.filename}`;
+      // Delete temporary file
+      fs.unlinkSync(req.file.path);
     }
 
-    // Recalculate Discount
-    const updatedPrice =
-      req.body.price || product.price;
+    // Calculate Discount
+    const updatedPrice = req.body.price || product.price;
 
     const updatedOriginalPrice =
       req.body.originalPrice || product.originalPrice;
@@ -151,7 +170,9 @@ export const updateProduct = async (req, res) => {
   }
 };
 
+// ========================
 // Delete Product
+// ========================
 export const deleteProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
@@ -161,15 +182,6 @@ export const deleteProduct = async (req, res) => {
         success: false,
         message: "Product Not Found",
       });
-    }
-
-    // Delete Image
-    if (product.image) {
-      const imagePath = `.${product.image}`;
-
-      if (fs.existsSync(imagePath)) {
-        fs.unlinkSync(imagePath);
-      }
     }
 
     await Product.findByIdAndDelete(req.params.id);
@@ -186,7 +198,9 @@ export const deleteProduct = async (req, res) => {
   }
 };
 
+// ========================
 // Get Products By Category
+// ========================
 export const getProductsByCategory = async (req, res) => {
   try {
     const products = await Product.find({
